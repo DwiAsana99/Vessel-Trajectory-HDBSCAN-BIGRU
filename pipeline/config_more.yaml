@@ -1,0 +1,94 @@
+# ============================================================================
+# Konfigurasi pipeline revisi - prediksi lintasan kapal (HDBSCAN/DBSCAN x RNN)
+# Naskah IASC (Tech Science Press), Selat Lombok.
+#
+# Konfigurasi FINAL = versi naskah yang disederhanakan (keputusan revisi):
+#   1 lapis recurrent, 500 unit, input 5 posisi -> 1 langkah (primer),
+#   Min-Max (fit di data latih saja), Adam lr 1e-4, Huber, batch 64,
+#   epoch <=300 dengan early stopping, dropout 0.01.
+# ============================================================================
+
+data:
+  # File data interpolasi+resample 1 menit (kolom: mmsi, message_timestamp,
+  # latitude, longitude, cog, sog, sub_traj, diff, interp[ori|hermite]).
+  path: "data_predict_full_interpolated_AIS_A_v2.xlsx"
+  cache_parquet: "cache_ais.parquet"      # dibuat otomatis agar load cepat
+  min_points_per_subtraj: 100             # filter naskah (sudah diterapkan di hulu)
+
+features:
+  block_size: 5            # kompresi COG blok-5 (Algoritma 1 naskah)
+  w_strong: 1.0            # bobot |dtheta|>15 deg
+  w_weak: 0.25             # bobot 5<|dtheta|<15 deg
+  normalize_by_length: false   # R3-2: set true utk skor per-langkah (ternormalisasi panjang)
+  add_speed_curvature: false   # R3-2: set true utk fitur tambahan (var SOG, kelengkungan)
+
+clustering:
+  metric: "euclidean"      # naskah bab 4.1 (Mahalanobis & Euclidean ~sama, lihat laporan)
+  standardize: true        # StandardScaler pada (left_score,right_score)
+  hdbscan:
+    min_cluster_size: 5
+    min_samples: 2
+  dbscan:
+    eps: 0.43
+    min_samples: 15
+  # R1-10: pilih parameter lewat error prediksi validasi, bukan hanya SC/DBI
+  select_by_val_error: false
+  # R1-1 / R3-1: penetapan cluster target
+  #   "causal"  = skor belok dari histori (80% awal target) saja  -> bebas kebocoran
+  #   "oracle"  = skor dari seluruh sekuens target (cara lama, utk perbandingan)
+  target_assignment: "causal"
+
+split:
+  val_frac: 0.8            # 80% awal target = konteks/validasi, 20% akhir = uji
+  exclude_same_mmsi: true  # R1-3: buang sub_traj ber-MMSI sama dgn target dari data latih
+  held_out_mmsi_eval: false  # R1-3: evaluasi kronologis pada MMSI tak terlihat (lihat README)
+
+windowing:
+  past_history: 5          # 5 posisi (5 menit @1 menit)
+  horizons: [1, 5]  # R1-12a/R2-5/R3-5: multi-horizon (menit). Primer = 1.
+  step: 1
+
+model:
+  # Formulasi keluaran:
+  #   "delta"    = prediksi perpindahan di kerangka lokal (offset thd posisi
+  #                terakhir, skala x1000). DISARANKAN: membuat model kompetitif/
+  #                unggul atas baseline (lihat laporan temuan). Standar di
+  #                literatur prediksi lintasan.
+  #   "absolute" = prediksi posisi absolut ternormalisasi Min-Max (formulasi
+  #                naskah/skripsi lama; terkondisi buruk, utk reproduksi saja).
+  predict_mode: "delta"
+  delta_scale: 1000.0
+  units: 500               # Tabel 4 naskah
+  dropout: 0.01
+  learning_rate: 0.0001
+  batch_size: 256
+  epochs: 40
+  patience: 8             # early stopping (R2-3)
+  huber_delta: 1.0
+  max_train_windows: 30000   # batas window latih per run (acak, seed tetap); dicatat di Metode
+  # Daftar encoder yang dibandingkan (R1-5: tambah GRU searah & BiLSTM):
+  encoders: ["bigru", "lstm"]
+  # Strategi clustering yang dibandingkan:
+  cluster_modes: ["hdbscan", "dbscan"]
+
+experiment:
+  # Jalankan KEDUA formulasi lalu bandingkan di akhir (keputusan revisi):
+  #   absolute = posisi absolut (naskah lama); delta = perpindahan lokal.
+  # Hasil kedua mode masuk results.csv (kolom predict_mode) utk dipilih.
+  predict_modes: ["delta"]
+  absolute_horizons: [1]      # formulasi absolut hanya horizon primer (hemat waktu)
+  seeds: [1, 2]   # R1-9: variasi antar seed
+  # R1-6: pembanding subset acak dgn jumlah window latih sama spt HDBSCAN
+  random_subset_control: true
+  targets: ["354810000-3", "636022465-1", "533130955-1", "525200452-4", "477792600-2", "636020590-1", "636020578-1", "240586000-3", "232007360-4", "538009964-3", "419001087-1", "525119079-1"]
+  # Kosongkan 'targets' ([]) untuk mengevaluasi SEMUA sub_traj yang memenuhi syarat
+  # (R1-4/R2-3/R3-4: sampel uji lebih besar). Lihat README utk mode sampling.
+  eval_on_original_only: true   # R1-2: metrik terhadap fix AIS asli (interp=='ori')
+  ori_match_tol_seconds: 30
+
+baselines:
+  enabled: ["persistence", "constant_velocity", "kalman_cv"]  # R1-7/R2-4
+
+output:
+  dir: "hasil_more"
+  save_predictions: true

@@ -1,0 +1,2 @@
+target,n_points,left_full,right_full,hdbscan_cluster,hdbscan_n_subtraj,hdbscan_train_points,dbscan_cluster,dbscan_n_subtraj,dbscan_train_points,none_n_subtraj,hdbscan_n_clusters,hdbscan_noise_frac,dbscan_n_clusters,dbscan_noise_frac
+H228474700-1,2352,5.27,4.76,40,7,4137,0,845,599412,867,54,0.27,1,0.025

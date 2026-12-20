@@ -1,0 +1,6 @@
+target,n_points,left_full,right_full,hdbscan_cluster,hdbscan_n_subtraj,hdbscan_train_points,dbscan_cluster,dbscan_n_subtraj,dbscan_train_points,none_n_subtraj,hdbscan_n_clusters,hdbscan_noise_frac,dbscan_n_clusters,dbscan_noise_frac
+235112622-2,564,0.0,0.0,30,85,39889,0,844,598848,866,56,0.279,1,0.025
+538006124-3,770,0.0,6.28,47,9,6724,0,844,598642,866,54,0.269,1,0.025
+477229700-2,504,0.0,5.28,47,5,3966,0,844,598908,866,55,0.273,1,0.025
+525023188-4,1403,22.79,0.0,24,6,2779,0,842,596145,864,54,0.267,1,0.025
+525121010-3,1552,10.5,0.0,27,6,2794,0,842,594366,864,54,0.271,1,0.025

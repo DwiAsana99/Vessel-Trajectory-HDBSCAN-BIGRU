@@ -1,0 +1,7 @@
+step,rows,vessels
+"raw rows (Class A, bbox, unseen vessels)",613757,197
+after duplicates,607084,197
+"after SOG>0 and COG in [0,360]",597229,197
+"after abrupt-jump rule (<10 s, >500 m)",593041,197
+after 60 min split and >=100 reports,578000,188
+final (with interpolated points),606319,188
